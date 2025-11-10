@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voyager 1 – Trajectòria fins al 2030</title>
+
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #000010, #020218);
+    color: white;
+    font-family: Arial, sans-serif;
+  }
+
+  #info {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(0,0,0,0.55);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    z-index: 9000;
+  }
+
+  #controls {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    background: rgba(0,0,0,0.5);
+    padding: 10px 15px;
+    border-radius: 10px;
+    z-index: 9000;
+  }
+
+  button {
+    padding: 10px 15px;
+    background: #1e90ff;
+    border: none;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 8px;
+  }
+  button:hover { background:#1c75d8; }
+
+  #eventPopup {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 18px 24px;
+    background: rgba(0,0,0,0.7);
+    border-radius: 12px;
+    border: 1px solid white;
+    color: white;
+    font-size: 24px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    z-index: 999999;
+    pointer-events: none;
+    max-width: 80%;
+  }
+
+  canvas { display: block; }
+</style>
+</head>
+
+<body>
+
+<div id="info">
+  <strong>Data:</strong> <span id="date">1977</span><br>
+  <strong>Distància (UA):</strong> <span id="distance">0</span>
+</div>
+
+<div id="controls">
+  <button id="playBtn">Play</button>
+  <button id="pauseBtn">Pausa</button>
+  <button id="resetBtn">Reinicia</button>
+</div>
+
+<div id="eventPopup"></div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+/* ============================================================
+    PART 1 — SIMULACIÓ DINS DEL SISTEMA SOLAR
+============================================================ */
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let cx = canvas.width/2;
+let cy = canvas.height/2;
+
+let isPaused = false;
+let angle = 0;
+let trail = [];
+let slide2Started = false;
+
+const planet = { dist: 170, radius: 7, angle: 1, color:"#4da3ff" };
+
+const dates1 = [
+  {t:0,   date:"1977 — Llançament", dist:0},
+  {t:140, date:"1979 — Júpiter", dist:5},
+  {t:230, date:"1980 — Saturn", dist:9},
+  {t:800, date:"2012 — Heliopausa", dist:121},
+  {t:900, date:"Sortida Sistema Solar", dist:130}
+];
+
+function drawStars(){
+  ctx.fillStyle="black";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<160;i++){
+    ctx.fillStyle="white";
+    ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 2,2);
+  }
+}
+
+function drawSun(){
+  ctx.beginPath();
+  ctx.arc(cx,cy,25,0,Math.PI*2);
+  ctx.fillStyle="yellow";
+  ctx.fill();
+}
+
+function drawPlanet(){
+  let x = cx + Math.cos(planet.angle)*planet.dist;
+  let y = cy + Math.sin(planet.angle)*planet.dist;
+  ctx.beginPath();
+  ctx.arc(x,y,planet.radius,0,Math.PI*2);
+  ctx.fillStyle=planet.color;
+  ctx.fill();
+}
+
+function updateVoyager(){
+  const sx = cx + Math.cos(planet.angle)*planet.dist;
+  const sy = cy + Math.sin(planet.angle)*planet.dist;
+
+  const x = sx + angle*1.4;
+  const y = sy - 0.002*(angle**2) + Math.sin(angle/40)*60;
+
+  trail.push({x,y});
+  if(trail.length>500) trail.shift();
+
+  ctx.beginPath();
+  for(let i=0;i<trail.length;i++){
+    if(i===0) ctx.moveTo(trail[i].x,trail[i].y);
+    else ctx.lineTo(trail[i].x,trail[i].y);
+  }
+  ctx.strokeStyle="red";
+  ctx.lineWidth=2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x,y,6,0,Math.PI*2);
+  ctx.fillStyle="red";
+  ctx.fill();
+
+  if(x > cx+450 && !slide2Started){
+    slide2Started=true;
+    startDeepSpace();
+  }
+
+  updateUI();
+}
+
+function updateUI(){
+  for(let i=dates1.length-1;i>=0;i--){
+    if(angle >= dates1[i].t){
+      document.getElementById("date").textContent = dates1[i].date;
+      document.getElementById("distance").textContent = dates1[i].dist;
+      break;
+    }
+  }
+}
+
+function anim1(){
+  if(!isPaused){
+    drawStars();
+    drawSun();
+    drawPlanet();
+    updateVoyager();
+    angle += 1;
+  }
+  requestAnimationFrame(anim1);
+}
+
+/* ============================================================
+    FUNCIONS POPUP (CARTELLS)
+============================================================ */
+
+function showEvent(text){
+  const box = document.getElementById("eventPopup");
+  box.innerHTML = text;
+  box.style.opacity = "1";
+  setTimeout(()=>{ box.style.opacity="0"; }, 2600);
+}
+
+/* ============================================================
+    PART 2 — ESPAI PROFUND (1980–2030)
+============================================================ */
+
+function startDeepSpace(){
+
+  const deep = document.createElement("canvas");
+  deep.width = innerWidth;
+  deep.height = innerHeight;
+  deep.style.position="absolute";
+  deep.style.top="0";
+  deep.style.left="0";
+  deep.style.zIndex="999";
+  document.body.appendChild(deep);
+
+  const d = deep.getContext("2d");
+
+  // Fons d’estrelles molt gran (més de 9000 px)
+  const stars = Array.from({length:1200},()=>({
+    x:Math.random()*9000,
+    y:Math.random()*deep.height,
+    r:Math.random()*1.4+0.3
+  }));
+
+  let shipX = deep.width/2;      // La voyager ES MANTÉ CENTRADA
+  let shipY = deep.height/2;
+  let scrollX = 0;               // El fons es mou cap a l’esquerra
+  let a = 0;
+  let index = 0;
+
+  const timeline = [
+    {pos:200,  year:"1980", text:"Deixa enrere Saturn", dist:12},
+    {pos:1200, year:"1990", text:"Fotografia «Pale Blue Dot»", dist:40},
+    {pos:2400, year:"2000", text:"Espai profund", dist:90},
+    {pos:3600, year:"2012", text:"Creua l'heliopausa", dist:121},
+    {pos:4800, year:"2025", text:"Senyal molt feble", dist:155},
+    {pos:6000, year:"2026", text:"RTG perd potència", dist:156},
+    {pos:7200, year:"2028", text:"Interferències al sistema de dades", dist:158},
+    {pos:8200, year:"2029", text:"Possible fallada d'instruments", dist:159},
+    {pos:9000, year:"2030", text:"Risc real de fi de transmissió", dist:160}
+  ];
+
+ function anim2(){
+
+    // ✅ Si està en pausa → atura l'animació
+    if (isPaused) {
+        requestAnimationFrame(anim2);
+        return;
+    }
+
+    d.fillStyle="black";
+    d.fillRect(0,0,deep.width,deep.height);
+
+    // Moure el fons
+    scrollX += 4;
+
+    d.fillStyle="white";
+    stars.forEach(s=>{
+      let px = s.x - scrollX;
+      if(px < -10) px += 9000;  
+      d.beginPath();
+      d.arc(px, s.y, s.r, 0, Math.PI*2);
+      d.fill();
+    });
+
+    shipY = deep.height/2 + Math.sin(a/40)*50;
+    a++;
+
+    d.beginPath();
+    d.arc(shipX, shipY, 7, 0, Math.PI*2);
+    d.fillStyle="cyan";
+    d.fill();
+
+    if(index<timeline.length && scrollX >= timeline[index].pos){
+      const e = timeline[index];
+      showEvent(`<strong>${e.year}</strong><br>${e.text}`);
+      document.getElementById("date").textContent = `${e.year} — ${e.text}`;
+      document.getElementById("distance").textContent = `${e.dist} UA`;
+      index++;
+    }
+
+    requestAnimationFrame(anim2);
+}
+
+  anim2();
+}
+
+
+
+
+/* ============================================================
+    CONTROLS
+============================================================ */
+
+document.getElementById("playBtn").onclick=()=>isPaused=false;
+document.getElementById("pauseBtn").onclick=()=>isPaused=true;
+document.getElementById("resetBtn").onclick=()=>{
+  angle=0; trail=[];
+  isPaused=false; slide2Started=false;
+  document.getElementById("eventPopup").style.opacity="0";
+};
+
+anim1();
+</script>
+
+</body>
+</html>
